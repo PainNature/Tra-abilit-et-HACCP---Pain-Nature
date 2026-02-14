@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pain Nature - Registre Sécurisé</title>
+    <style>
+        :root { --primary: #4a3728; --accent: #d97706; --bg: #f8f9fa; --card: #ffffff; --success: #15803d; --danger: #b91c1c; --border: #000; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { background: var(--bg); min-height: 100vh; padding: 15px; color: #1f2937; }
+
+        /* Écran de Verrouillage */
+        #auth-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--primary); z-index: 10000; display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; }
+        .auth-card { background: white; padding: 30px; border-radius: 15px; color: #333; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width: 90%; max-width: 350px; }
+        .auth-card h2 { margin-bottom: 20px; color: var(--primary); }
+        .auth-card input { width: 100%; padding: 12px; margin-bottom: 15px; border: 2px solid #ddd; border-radius: 8px; font-size: 1.2rem; text-align: center; }
+
+        /* Styles d'origine */
+        @media print {
+            @page { size: landscape; margin: 0.5cm; }
+            .no-print, header, .nav-tabs, .form-container, button, .maintenance-bar { display: none !important; }
+            .view { display: none !important; }
+            .view.active { display: block !important; }
+            table { width: 100% !important; font-size: 8pt !important; border-collapse: collapse; }
+            th, td { border: 0.5pt solid black !important; padding: 2px !important; }
+        }
+
+        .container { max-width: 1350px; margin: auto; }
+        .maintenance-bar { display: flex; justify-content: flex-end; gap: 10px; padding: 10px; background: #e5e7eb; border-radius: 8px; margin-bottom: 15px; align-items: center; }
+        header { text-align: center; margin-bottom: 15px; }
+        .nav-tabs { display: flex; justify-content: center; gap: 5px; margin-bottom: 15px; }
+        .tab-btn { padding: 10px 15px; border: 1px solid #ddd; border-radius: 5px; background: #e5e7eb; cursor: pointer; font-weight: bold; touch-action: manipulation; }
+        .tab-btn.active { background: var(--primary); color: white; border: none; }
+        .view { display: none; background: var(--card); padding: 15px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); border: 1px solid #ddd; }
+        .view.active { display: block; }
+        .form-container { background: #f3f4f6; padding: 12px; border-radius: 8px; margin-bottom: 15px; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; align-items: end; }
+        .form-group { display: flex; flex-direction: column; gap: 3px; }
+        .form-group label { font-size: 0.7rem; font-weight: bold; }
+        .form-group input, .form-group select { padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem; }
+        .calendar-nav { display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--primary); color: white; padding: 8px; border-radius: 5px; margin-bottom: 10px; }
+        .calendar-nav button { background: rgba(255,255,255,0.2); border: none; color: white; padding: 5px 10px; cursor: pointer; border-radius: 4px; font-weight: bold; touch-action: manipulation; }
+        table { width: 100%; border-collapse: collapse; border: 2px solid var(--border); table-layout: fixed; }
+        th { background: #f3f4f6; border: 1px solid var(--border); padding: 5px; font-size: 0.7rem; }
+        td { border: 1px solid var(--border); text-align: center; padding: 4px; font-size: 0.8rem; overflow: hidden; word-break: break-word; }
+        .btn-action { background: var(--primary); color: white; padding: 8px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.75rem; touch-action: manipulation; }
+        .photo-preview { width: 35px; height: 35px; object-fit: cover; border-radius: 3px; cursor: pointer; }
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 9999; }
+        .modal { background: white; padding: 20px; border-radius: 10px; width: 90%; max-width: 400px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div id="auth-overlay">
+    <div class="auth-card">
+        <h2>PAIN NATURE</h2>
+        <p style="margin-bottom: 10px; font-size: 0.9rem;">Accès Registre</p>
+        <input type="password" id="auth-pass" placeholder="Code d'accès">
+        <button class="btn-action" style="width:100%; background:var(--success); padding: 12px;" onclick="checkAuth()">DÉVERROUILLER</button>
+    </div>
+</div>
+
+<div id="custom-modal" class="overlay"><div class="modal"><h3 id="modal-title"></h3><div id="modal-content" style="margin:15px 0"></div><div style="display:flex;gap:10px"><button class="btn-action" style="background:#eee;color:#333;flex:1" onclick="closeModal()">Fermer</button><button class="btn-action" style="background:var(--danger);flex:1" id="modal-confirm-action">Confirmer</button></div></div></div>
+
+<div class="container">
+    <div class="maintenance-bar no-print">
+        <span>MAINTENANCE :</span>
+        <button class="btn-action" style="background:#4b5563" onclick="backupAll()">📥 Sauvegarder Tout</button>
+        <button class="btn-action" style="background:#4b5563" onclick="restoreAll()">📤 Restaurer</button>
+        <input type="file" id="restore-file" style="display:none" onchange="processRestore(this)">
+    </div>
+
+    <header class="no-print">
+        <h1 style="color: var(--primary);">PAIN NATURE</h1>
+        <div class="nav-tabs">
+            <button class="tab-btn" id="tab-temp" onclick="showView('temp')">🌡️ Températures</button>
+            <button class="tab-btn" id="tab-prod" onclick="showView('prod')">📊 Production</button>
+            <button class="tab-btn" id="tab-livr" onclick="showView('livr')">📦 Livraisons</button>
+        </div>
+        <div class="calendar-nav">
+            <button onclick="changeMonth(-1)">◀</button>
+            <span id="current-month-display" style="min-width: 150px; font-size: 1.1rem;"></span>
+            <button onclick="changeMonth(1)">▶</button>
+        </div>
+    </header>
+
+    <div id="view-temp" class="view">
+        <div class="form-container no-print">
+            <div class="form-group"><label>Auteur</label><select id="t-user"><option>Florant</option><option>JB</option><option>Mégane</option><option>Pascal</option><option>Sabrina</option></select></div>
+            <div class="form-group"><label>Machine</label><select id="t-machine" onchange="updateTargetTemp()"></select></div>
+            <div class="form-group"><label>Lue (°C)</label><input type="number" step="0.1" id="t-value"></div>
+            <div class="form-group" style="grid-column: span 2;"><label>Obs</label><input type="text" id="t-obs"></div>
+            <button class="btn-action" style="background:var(--success)" onclick="addTemp()">OK</button>
+            <button class="btn-action" style="background:#6366f1" onclick="openMachineManager()">⚙️</button>
+            <button class="btn-action" style="background:#374151" onclick="window.print()">🖨️</button>
+            <button class="btn-action" style="background:#059669" onclick="exportTempCSV()">💾 Export</button>
+            <input type="hidden" id="t-target">
+        </div>
+        <table>
+            <thead><tr><th style="width:80px">Date/H</th><th>Auteur</th><th>Machine</th><th>Cible</th><th>Lue</th><th>+/-</th><th>État</th><th>Obs</th><th class="no-print" style="width:30px">X</th></tr></thead>
+            <tbody id="temp-list"></tbody>
+        </table>
+    </div>
+
+    <div id="view-prod" class="view">
+        <div class="form-container no-print">
+            <input type="text" id="new-prod-name" placeholder="Nouveau produit...">
+            <button class="btn-action" onclick="addProdItem()">Ajouter</button>
+            <button class="btn-action" style="background:#374151" onclick="window.print()">🖨️</button>
+            <button class="btn-action" style="background:#059669" onclick="exportProdCSV()">💾 Export</button>
+        </div>
+        <div style="overflow-x:auto"><table id="prod-matrix"></table></div>
+    </div>
+
+    <div id="view-livr" class="view">
+        <div class="form-container no-print">
+            <div class="form-group"><label>Date</label><input type="date" id="l-date"></div>
+            <div class="form-group"><label>Fournisseur</label><input type="text" id="l-four"></div>
+            <div class="form-group"><label>Produit</label><input type="text" id="l-prod"></div>
+            <div class="form-group"><label>Emb.</label><select id="l-emb"><option>Correct</option><option>Abîmé</option></select></div>
+            <div class="form-group"><label>T°C</label><input type="number" step="0.1" id="l-tval"></div>
+            <div class="form-group"><label>📸 Photo</label><input type="file" id="l-file" accept="image/*" capture="environment" onchange="processPhoto(this)"></div>
+            <div class="form-group"><label>Conf.</label><select id="l-conf"><option>OUI</option><option>NON</option></select></div>
+            <button class="btn-action" style="background:var(--success)" onclick="addLivr()">OK</button>
+            <button class="btn-action" style="background:#374151" onclick="window.print()">🖨️</button>
+            <button class="btn-action" style="background:#059669" onclick="exportLivrCSV()">💾 Export</button>
+        </div>
+        <div style="overflow-x:auto">
+            <table>
+                <thead><tr><th style="width:80px">Date</th><th>Fournisseur</th><th>Produit</th><th>Emb.</th><th>T°C</th><th>Photo</th><th>Conf.</th><th>Gestion NC / Obs</th><th class="no-print" style="width:30px">X</th></tr></thead>
+                <tbody id="livr-list"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- MOT DE PASSE ---
+    const APP_PASS = "1234"; // MODIFIEZ ICI LE CODE D'ACCÈS
+
+    function checkAuth() {
+        const input = document.getElementById('auth-pass').value;
+        if(input === APP_PASS) {
+            document.getElementById('auth-overlay').style.display = 'none';
+        } else {
+            alert("Code erroné !");
+            document.getElementById('auth-pass').value = "";
+        }
+    }
+
+    // --- LOGIQUE REGISTRE ---
+    const months = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+    let db = JSON.parse(localStorage.getItem('pain_nature_v13')) || {
+        temp: {}, livr: {}, prodItems: ["Pain BIO"], prodData: {},
+        machines: [{name: "Frigo Matières", target: 4}, {name: "Congélateur", target: -18}]
+    };
+    let curDate = new Date();
+    let lastCompressedPhoto = "";
+
+    function getMonthKey() { return `${curDate.getFullYear()}-${curDate.getMonth()}`; }
+    function save() { localStorage.setItem('pain_nature_v13', JSON.stringify(db)); }
+
+    function showView(id) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('view-' + id).classList.add('active');
+        document.getElementById('tab-' + id).classList.add('active');
+        updateHeader();
+        if(id === 'temp') { renderMachineSelect(); renderTemp(); }
+        if(id === 'prod') renderProd();
+        if(id === 'livr') renderLivr();
+    }
+
+    function updateHeader() { document.getElementById('current-month-display').innerText = `${months[curDate.getMonth()]} ${curDate.getFullYear()}`; }
+    function changeMonth(d) { curDate.setMonth(curDate.getMonth() + d); showView(document.querySelector('.tab-btn.active').id.split('-')[1]); }
+
+    // --- TEMPÉRATURES ---
+    function renderMachineSelect() {
+        const s = document.getElementById('t-machine');
+        s.innerHTML = db.machines.map(m => `<option value="${m.name}" data-target="${m.target}">${m.name} (${m.target}°C)</option>`).join('');
+        updateTargetTemp();
+    }
+    function updateTargetTemp() {
+        const s = document.getElementById('t-machine');
+        if(s.options[s.selectedIndex]) document.getElementById('t-target').value = s.options[s.selectedIndex].getAttribute('data-target');
+    }
+    function addTemp() {
+        const key = getMonthKey();
+        if(!db.temp[key]) db.temp[key] = [];
+        const val = parseFloat(document.getElementById('t-value').value);
+        const target = parseFloat(document.getElementById('t-target').value);
+        if(isNaN(val)) return;
+        db.temp[key].push({
+            date: new Date().toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}),
+            user: document.getElementById('t-user').value, mac: document.getElementById('t-machine').value,
+            tar: target, val: val, eca: (val - target).toFixed(1),
+            ale: Math.abs(val - target) > 2 ? "⚠️" : "OK", obs: document.getElementById('t-obs').value || "-"
+        });
+        save(); renderTemp(); document.getElementById('t-value').value = "";
+    }
+    function renderTemp() {
+        const key = getMonthKey();
+        const b = document.getElementById('temp-list'); b.innerHTML = "";
+        if(db.temp[key]) {
+            db.temp[key].slice().reverse().forEach((m, i) => {
+                b.innerHTML += `<tr style="${m.ale === '⚠️' ? 'background:#fee2e2' : ''}">
+                    <td>${m.date}</td><td>${m.user}</td><td>${m.mac}</td><td>${m.tar}</td><td>${m.val}</td><td>${m.eca}</td><td>${m.ale}</td><td>${m.obs}</td>
+                    <td class="no-print"><button onclick="deleteRow('temp', ${db.temp[key].length-1-i})">✕</button></td></tr>`;
+            });
+        }
+    }
+
+    // --- PRODUCTION ---
+    function renderProd() {
+        const y = curDate.getFullYear(), m = curDate.getMonth(), days = new Date(y, m+1, 0).getDate(), key = getMonthKey();
+        let totals = {};
+        let h = `<thead><tr><th style="width:40px">Jour</th>`;
+        db.prodItems.forEach((it, idx) => { 
+            h += `<th>${it} <span class="no-print" style="color:red;cursor:pointer" onclick="deleteRow('prodItem', ${idx})">✕</span></th>`; 
+            totals[it] = 0;
+        });
+        h += `</tr></thead><tbody>`;
+        for(let d=1; d<=days; d++) {
+            h += `<tr><td>${d}</td>`;
+            db.prodItems.forEach(it => {
+                const v = (db.prodData[key] && db.prodData[key][it]) ? db.prodData[key][it][d] || "" : "";
+                if(v !== "") totals[it] += parseFloat(v);
+                h += `<td><input type="number" value="${v}" onchange="updateProd('${key}','${it}',${d},this.value); renderProd();" style="width:100%; border:none; text-align:center; background:transparent"></td>`;
+            });
+            h += `</tr>`;
+        }
+        h += `<tr style="background:#e5e7eb; font-weight:bold;"><td>TOTAL</td>`;
+        db.prodItems.forEach(it => h += `<td>${totals[it]}</td>`);
+        h += `</tr></tbody>`;
+        document.getElementById('prod-matrix').innerHTML = h;
+    }
+    function updateProd(k, it, d, v) { if(!db.prodData[k]) db.prodData[k] = {}; if(!db.prodData[k][it]) db.prodData[k][it] = {}; db.prodData[k][it][d] = v; save(); }
+    function addProdItem() { const n = document.getElementById('new-prod-name').value; if(n){ db.prodItems.push(n); save(); renderProd(); document.getElementById('new-prod-name').value=""; } }
+
+    // --- LIVRAISONS ---
+    function processPhoto(input) {
+        if(!input.files[0]) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const MAX_WIDTH = 250; canvas.width = MAX_WIDTH; canvas.height = img.height * (MAX_WIDTH / img.width);
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                lastCompressedPhoto = canvas.toDataURL('image/jpeg', 0.1);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+    function addLivr() {
+        const key = getMonthKey();
+        if(!db.livr[key]) db.livr[key] = [];
+        const entry = {
+            date: document.getElementById('l-date').value, four: document.getElementById('l-four').value,
+            prod: document.getElementById('l-prod').value, emb: document.getElementById('l-emb').value,
+            temp: document.getElementById('l-tval').value || "-", photo: lastCompressedPhoto,
+            conf: document.getElementById('l-conf').value, gnc: "-"
+        };
+        if(!entry.date || !entry.four) return;
+        db.livr[key].push(entry); save(); renderLivr();
+        lastCompressedPhoto = ""; document.getElementById('l-file').value = "";
+    }
+    function renderLivr() {
+        const key = getMonthKey();
+        const b = document.getElementById('livr-list'); b.innerHTML = "";
+        if(db.livr[key]) {
+            db.livr[key].slice().reverse().forEach((l, i) => {
+                const img = l.photo ? `<img src="${l.photo}" class="photo-preview" onclick="window.open(this.src)">` : '-';
+                b.innerHTML += `<tr><td>${l.date}</td><td>${l.four}</td><td>${l.prod}</td><td>${l.emb}</td><td>${l.temp}</td><td>${img}</td><td style="color:${l.conf==='OUI'?'green':'red'}">${l.conf}</td><td>${l.gnc}</td>
+                <td class="no-print"><button onclick="deleteRow('livr', ${db.livr[key].length-1-i})">✕</button></td></tr>`;
+            });
+        }
+    }
+
+    // --- EXPORTS COMPATIBLES IPAD/GITHUB ---
+    function downloadForIPad(content, filename, type) {
+        const encodedUri = `data:${type};charset=utf-8,` + encodeURIComponent(content);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", filename);
+        link.target = "_blank"; 
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+    function exportTempCSV() {
+        const k = getMonthKey(); if(!db.temp[k]) return alert("Pas de données");
+        let csv = "\ufeff" + "Date;Auteur;Machine;Cible;Lue;Ecart;Etat;Obs\n";
+        db.temp[k].forEach(r => csv += `${r.date};${r.user};${r.mac};${r.tar};${r.val};${r.eca};${r.ale};${r.obs}\n`);
+        downloadForIPad(csv, `Temp_${k}.csv`, "text/csv");
+    }
+    function exportProdCSV() {
+        const k = getMonthKey(); if(!db.prodData[k]) return alert("Pas de données");
+        let csv = "\ufeff" + "Jour;" + db.prodItems.join(";") + "\n";
+        const days = new Date(curDate.getFullYear(), curDate.getMonth()+1, 0).getDate();
+        for(let d=1; d<=days; d++){
+            let l = [d]; db.prodItems.forEach(it => l.push(db.prodData[k][it] ? db.prodData[k][it][d] || 0 : 0));
+            csv += l.join(";") + "\n";
+        }
+        downloadForIPad(csv, `Prod_${k}.csv`, "text/csv");
+    }
+    function exportLivrCSV() {
+        const k = getMonthKey(); if(!db.livr[k]) return alert("Pas de données");
+        let csv = "\ufeff" + "Date;Fournisseur;Produit;Emb;Temp;Conf;Obs\n";
+        db.livr[k].forEach(l => csv += `${l.date};${l.four};${l.prod};${l.emb};${l.temp};${l.conf};${l.gnc}\n`);
+        downloadForIPad(csv, `Livr_${k}.csv`, "text/csv");
+    }
+    function backupAll() {
+        const dataStr = JSON.stringify(db, null, 2);
+        downloadForIPad(dataStr, `BACKUP_PAIN_NATURE_${new Date().toISOString().split('T')[0]}.json`, "application/json");
+    }
+
+    function restoreAll() { if(confirm("Écraser les données par une sauvegarde ?")) document.getElementById('restore-file').click(); }
+    function processRestore(input) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if(imported.machines) { db = imported; save(); location.reload(); }
+            } catch(e) { alert("Fichier invalide"); }
+        };
+        reader.readAsText(input.files[0]);
+    }
+
+    function openMachineManager() {
+        let html = '<div style="text-align:left; max-height:150px; overflow-y:auto; border:1px solid #ccc; padding:10px; margin-bottom:10px;">';
+        db.machines.forEach((m, i) => { html += `<div style="display:flex; justify-content:space-between; margin-bottom:5px;"><span>${m.name} (${m.target}°C)</span><button onclick="deleteMachine(${i})" style="color:red; background:none; border:none; cursor:pointer">✕</button></div>`; });
+        html += '</div><input type="text" id="m-name" placeholder="Nom" style="width:60%; padding:5px;"> <input type="number" id="m-tar" placeholder="°C" style="width:30%; padding:5px;">';
+        document.getElementById('modal-title').innerText = "Machines";
+        document.getElementById('modal-content').innerHTML = html;
+        document.getElementById('modal-confirm-action').innerText = "Ajouter";
+        document.getElementById('modal-confirm-action').onclick = () => {
+            const n = document.getElementById('m-name').value, t = document.getElementById('m-tar').value;
+            if(n && t) { db.machines.push({name: n, target: parseInt(t)}); save(); openMachineManager(); renderMachineSelect(); }
+        };
+        document.getElementById('custom-modal').style.display='flex';
+    }
+    function deleteMachine(i) { db.machines.splice(i, 1); save(); openMachineManager(); renderMachineSelect(); }
+    function deleteRow(type, i) {
+        const key = getMonthKey();
+        document.getElementById('modal-title').innerText = "Supprimer ?";
+        document.getElementById('modal-content').innerText = "Confirmer la suppression ?";
+        document.getElementById('modal-confirm-action').innerText = "Supprimer";
+        document.getElementById('modal-confirm-action').onclick = () => {
+            if(type === 'temp') db.temp[key].splice(i, 1);
+            if(type === 'livr') db.livr[key].splice(i, 1);
+            if(type === 'prodItem') db.prodItems.splice(i, 1);
+            save(); closeModal(); showView(document.querySelector('.tab-btn.active').id.split('-')[1]);
+        };
+        document.getElementById('custom-modal').style.display='flex';
+    }
+    function closeModal() { document.getElementById('custom-modal').style.display='none'; }
+    window.onload = () => { showView('temp'); document.getElementById('l-date').valueAsDate = new Date(); };
+</script>
+</body>
+</html>
